@@ -1,16 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import QRCode from "qrcode";
 import {
   Check,
   CheckCircle2,
   Clock,
   Copy,
   Download,
+  Loader2,
   MessageCircle,
+  QrCode,
+  Sparkles,
   X,
 } from "lucide-react";
-import { BRAND_INFO } from "@/lib/constants";
+import {
+  QRIS_MERCHANT_INFO,
+  generateDynamicQris,
+} from "@/lib/qris";
 import {
   buildPaymentProofWhatsAppUrl,
   formatCountdown,
@@ -23,6 +30,114 @@ interface QrisPaymentModalProps {
   onClose: () => void;
 }
 
+/**
+ * Membuat gambar PNG kartu QRIS siap simpan di galeri HP
+ * (latar putih bersih + quiet zone lebar agar 100% terbaca di m-banking / e-wallet).
+ */
+async function buildDownloadableQrisPng(
+  qrDataUrl: string,
+  order: Order
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const qrImg = new Image();
+    qrImg.onload = () => {
+      const width = 840;
+      const height = 1080;
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(qrDataUrl);
+        return;
+      }
+
+      // Background putih bersih
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, width, height);
+
+      // Header oranye bata khas Tahu Walik
+      const headerGrad = ctx.createLinearGradient(0, 0, width, 165);
+      headerGrad.addColorStop(0, "#9E340E");
+      headerGrad.addColorStop(1, "#7A2408");
+      ctx.fillStyle = headerGrad;
+      ctx.fillRect(0, 0, width, 165);
+
+      // Judul header
+      ctx.fillStyle = "#FFE38E";
+      ctx.font = "bold 40px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("QRIS PEMBAYARAN", width / 2, 68);
+
+      ctx.fillStyle = "#FDF6E7";
+      ctx.font = "bold 28px sans-serif";
+      ctx.fillText(
+        `${QRIS_MERCHANT_INFO.merchantName} (@tahuwaliku)`,
+        width / 2,
+        112
+      );
+
+      ctx.fillStyle = "#E8C57B";
+      ctx.font = "20px sans-serif";
+      ctx.fillText(`NMID : ${QRIS_MERCHANT_INFO.nmid}`, width / 2, 146);
+
+      // Bingkai halus sekitar QR
+      const qrSize = 560;
+      const qrX = (width - qrSize) / 2;
+      const qrY = 205;
+
+      ctx.strokeStyle = "#E8C57B";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(qrX - 18, qrY - 18, qrSize + 36, qrSize + 36);
+
+      // Gambar QR Code tajam hitam-putih
+      ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
+
+      // Info nominal otomatis & ID Pesanan
+      ctx.fillStyle = "#FDF6E7";
+      ctx.fillRect(70, 815, width - 140, 145);
+      ctx.strokeStyle = "#E8C57B";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(70, 815, width - 140, 145);
+
+      ctx.fillStyle = "#7A2408";
+      ctx.font = "bold 22px sans-serif";
+      ctx.fillText("TOTAL PEMBAYARAN (OTOMATIS)", width / 2, 858);
+
+      ctx.fillStyle = "#9E340E";
+      ctx.font = "bold 46px sans-serif";
+      ctx.fillText(formatRupiah(order.total_price), width / 2, 912);
+
+      ctx.fillStyle = "#421506";
+      ctx.font = "20px monospace";
+      ctx.fillText(
+        `ID: ${order.order_code}  |  ${order.customer_name}`,
+        width / 2,
+        946
+      );
+
+      // Catatan kaki
+      ctx.fillStyle = "#6B3418";
+      ctx.font = "19px sans-serif";
+      ctx.fillText(
+        "Scan melalui Galeri di BCA, Mandiri, BRI, GoPay, OVO, DANA, ShopeePay, dll.",
+        width / 2,
+        1015
+      );
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText(
+        "SATU QRIS UNTUK SEMUA · Telkom University Jakarta (Kampus C)",
+        width / 2,
+        1046
+      );
+
+      resolve(canvas.toDataURL("image/png"));
+    };
+    qrImg.onerror = () => reject(new Error("Gagal menyiapkan gambar QRIS."));
+    qrImg.src = qrDataUrl;
+  });
+}
+
 export default function QrisPaymentModal({
   order,
   onClose,
@@ -30,6 +145,14 @@ export default function QrisPaymentModal({
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedAmount, setCopiedAmount] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string>("");
+  const [generatingQr, setGeneratingQr] = useState(false);
+  const [downloadingQr, setDownloadingQr] = useState(false);
+
+  const dynamicQrisPayload = useMemo(() => {
+    if (!order) return "";
+    return generateDynamicQris(order.total_price);
+  }, [order]);
 
   useEffect(() => {
     if (!order) return;
@@ -39,6 +162,39 @@ export default function QrisPaymentModal({
     }, 1000);
     return () => clearInterval(interval);
   }, [order]);
+
+  useEffect(() => {
+    if (!dynamicQrisPayload) {
+      setQrDataUrl("");
+      return;
+    }
+
+    let cancelled = false;
+    setGeneratingQr(true);
+
+    QRCode.toDataURL(dynamicQrisPayload, {
+      errorCorrectionLevel: "M",
+      margin: 2,
+      width: 640,
+      color: {
+        dark: "#000000",
+        light: "#FFFFFF",
+      },
+    })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl("");
+      })
+      .finally(() => {
+        if (!cancelled) setGeneratingQr(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [dynamicQrisPayload]);
 
   if (!order) return null;
 
@@ -58,6 +214,30 @@ export default function QrisPaymentModal({
       }
     } catch {
       // Clipboard fallback ignored
+    }
+  };
+
+  const handleDownloadQris = async () => {
+    if (!qrDataUrl) return;
+    setDownloadingQr(true);
+    try {
+      const cardDataUrl = await buildDownloadableQrisPng(qrDataUrl, order);
+      const link = document.createElement("a");
+      link.href = cardDataUrl;
+      link.download = `QRIS-Tahu-Walik-${order.order_code}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch {
+      // Fallback unduh gambar QR polos jika canvas gagal
+      const link = document.createElement("a");
+      link.href = qrDataUrl;
+      link.download = `QRIS-Tahu-Walik-${order.order_code}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } finally {
+      setDownloadingQr(false);
     }
   };
 
@@ -81,7 +261,7 @@ export default function QrisPaymentModal({
                 Pesanan Berhasil Dibuat!
               </h2>
               <p className="text-xs text-[#FDF6E7]/85">
-                Scan QRIS di bawah untuk menyelesaikan pembayaran
+                Scan QRIS Dinamis — nominal terisi otomatis
               </p>
             </div>
           </div>
@@ -187,21 +367,70 @@ export default function QrisPaymentModal({
             </p>
           </div>
 
-          {/* QRIS Image */}
+          {/* Dynamic QRIS Card */}
           <div className="flex flex-col items-center rounded-2xl border border-[#E8C57B] bg-white p-4 shadow-xs">
-            <img
-              src={BRAND_INFO.qrisImage}
-              alt="QRIS Pembayaran Tahu Walik"
-              className="max-h-80 w-auto rounded-xl border border-[#F7E8C8] object-contain"
-            />
-            <a
-              href={BRAND_INFO.qrisImage}
-              download="QRIS-Tahu-Walik.jpg"
-              className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-[#E8C57B] bg-[#FDF6E7] px-3.5 py-2 text-xs font-bold text-[#7A2408] transition hover:bg-[#F7E8C8]"
+            <div className="mb-2 flex items-center gap-1.5 rounded-full bg-[#9E340E]/10 px-3 py-1 text-[11px] font-extrabold text-[#9E340E]">
+              <Sparkles className="h-3.5 w-3.5" />
+              QRIS DINAMIS · NOMINAL OTOMATIS
+            </div>
+
+            <div className="text-center">
+              <p className="font-display text-base font-bold text-[#421506]">
+                {QRIS_MERCHANT_INFO.merchantName}
+              </p>
+              <p className="font-mono text-[11px] text-[#421506]/65">
+                NMID : {QRIS_MERCHANT_INFO.nmid}
+              </p>
+            </div>
+
+            <div className="mt-3 flex min-h-[256px] w-full max-w-[272px] items-center justify-center rounded-2xl border-2 border-[#F7E8C8] bg-white p-2.5 shadow-inner">
+              {generatingQr || !qrDataUrl ? (
+                <div className="flex flex-col items-center gap-2 text-xs font-semibold text-[#7A2408]">
+                  <Loader2 className="h-7 w-7 animate-spin" />
+                  <span>Menyiapkan QRIS Dinamis...</span>
+                </div>
+              ) : (
+                <img
+                  src={qrDataUrl}
+                  alt={`QRIS Dinamis Tahu Walik sebesar ${formatRupiah(order.total_price)}`}
+                  className="h-60 w-60 rounded-lg object-contain"
+                />
+              )}
+            </div>
+
+            <div className="mt-3 flex items-center gap-1.5 rounded-xl bg-[#FDF6E7] px-3 py-1.5 text-xs font-bold text-[#7A2408] ring-1 ring-[#E8C57B]">
+              <QrCode className="h-3.5 w-3.5 text-[#9E340E]" />
+              <span>
+                Nominal otomatis:{" "}
+                <strong className="text-[#9E340E]">
+                  {formatRupiah(order.total_price)}
+                </strong>
+              </span>
+            </div>
+
+            <p className="mt-2 text-center text-[11px] text-[#421506]/65">
+              Bisa langsung scan atau simpan gambar QRIS lalu unggah dari galeri
+              di M-Banking / GoPay / OVO / DANA / ShopeePay.
+            </p>
+
+            <button
+              type="button"
+              disabled={!qrDataUrl || downloadingQr}
+              onClick={handleDownloadQris}
+              className="mt-3 inline-flex items-center justify-center gap-2 rounded-xl border border-[#9E340E]/30 bg-gradient-to-r from-[#FDF6E7] to-[#F7E8C8] px-4 py-2.5 text-xs font-extrabold text-[#7A2408] shadow-xs transition hover:border-[#9E340E] hover:bg-[#F7E8C8] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Download className="h-3.5 w-3.5" />
-              Download Gambar QRIS
-            </a>
+              {downloadingQr ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Menyimpan QRIS...
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4 text-[#9E340E]" />
+                  Download QRIS
+                </>
+              )}
+            </button>
           </div>
 
           {/* Order Detail Summary */}

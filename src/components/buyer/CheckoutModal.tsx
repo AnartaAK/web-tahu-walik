@@ -268,7 +268,7 @@ export default function CheckoutModal({
                     Metode Pembayaran
                   </p>
                   <p className="text-sm font-extrabold text-[#421506]">
-                    QRIS Statis (Semua E-Wallet &amp; Bank)
+                    QRIS Dinamis (Nominal Otomatis)
                   </p>
                 </div>
               </div>
