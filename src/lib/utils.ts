@@ -1,5 +1,74 @@
-import { BRAND_INFO, SPICY_LEVEL_OPTIONS } from "@/lib/constants";
-import type { Order, OrderItem, SpicyLevel } from "@/types";
+import {
+  BRAND_INFO,
+  FLAVOR_OPTIONS,
+  SPICY_LEVEL_OPTIONS,
+} from "@/lib/constants";
+import type { FlavorOption, Order, OrderItem, SpicyLevel } from "@/types";
+
+const CANONICAL_FLAVOR_ORDER: FlavorOption[] = FLAVOR_OPTIONS.map(
+  (item) => item.value
+);
+
+export function sortFlavorsCanonical(flavors: FlavorOption[]): FlavorOption[] {
+  const unique = Array.from(new Set(flavors));
+  return unique.sort((a, b) => {
+    const idxA = CANONICAL_FLAVOR_ORDER.indexOf(a);
+    const idxB = CANONICAL_FLAVOR_ORDER.indexOf(b);
+    return (idxA === -1 ? 999 : idxA) - (idxB === -1 ? 999 : idxB);
+  });
+}
+
+/**
+ * Mengambil array rasa secara aman baik dari format baru (`flavors: string[]`)
+ * maupun format pesanan lama (`flavor: "Bojot"` atau `"Bojot + Balado"`).
+ */
+export function normalizeFlavors(
+  item?: { flavor?: string | null; flavors?: string[] | null } | null
+): FlavorOption[] {
+  const validSet = new Set<string>(CANONICAL_FLAVOR_ORDER);
+
+  if (Array.isArray(item?.flavors) && item.flavors.length > 0) {
+    const matched = item.flavors
+      .map((f) => (typeof f === "string" ? f.trim() : ""))
+      .filter((f): f is FlavorOption => validSet.has(f));
+    if (matched.length > 0) {
+      return sortFlavorsCanonical(matched);
+    }
+  }
+
+  if (typeof item?.flavor === "string" && item.flavor.trim()) {
+    const parts = item.flavor
+      .split(/[+,]/)
+      .map((p) => p.trim())
+      .filter((p): p is FlavorOption => validSet.has(p));
+    if (parts.length > 0) {
+      return sortFlavorsCanonical(parts);
+    }
+  }
+
+  return ["Bojot"];
+}
+
+/**
+ * Menghasilkan label tampilan rasa yang rapi (misal: "Bojot" atau "Bojot + Balado").
+ * Aman untuk data lama yang hanya menyimpan string tunggal maupun data baru multi-rasa.
+ */
+export function formatFlavorsLabel(
+  item?: { flavor?: string | null; flavors?: string[] | null } | null
+): string {
+  if (Array.isArray(item?.flavors) && item.flavors.length > 0) {
+    const cleaned = item.flavors
+      .map((f) => (typeof f === "string" ? f.trim() : ""))
+      .filter(Boolean);
+    if (cleaned.length > 0) {
+      return cleaned.join(" + ");
+    }
+  }
+  if (typeof item?.flavor === "string" && item.flavor.trim()) {
+    return item.flavor.trim();
+  }
+  return "-";
+}
 
 export function formatRupiah(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
@@ -93,19 +162,21 @@ export function normalizeIndonesianWa(phone: string): string {
 export function formatItemSummaryLine(item: OrderItem): string {
   const surchargeText =
     item.spicy_surcharge > 0 ? ` (+${formatRupiah(item.spicy_surcharge)}/porsi)` : "";
-  return `${item.qty}x ${item.product_name} [Rasa: ${item.flavor}, Level ${item.spicy_level}${surchargeText}, ${item.daun_jeruk}]`;
+  const flavorLabel = formatFlavorsLabel(item);
+  return `${item.qty}x ${item.product_name} [Rasa: ${flavorLabel}, Level ${item.spicy_level}${surchargeText}, ${item.daun_jeruk}]`;
 }
 
 export function buildPaymentProofWhatsAppUrl(order: Order): string {
-  const itemLines = order.items
+  const itemLines = (order.items || [])
     .map((item, idx) => {
       const surchargeText =
         item.spicy_surcharge > 0
           ? ` (+${formatRupiah(item.spicy_surcharge)}/porsi)`
           : "";
+      const flavorLabel = formatFlavorsLabel(item);
       return [
         `${idx + 1}. ${item.product_name} x${item.qty}`,
-        `   - Rasa: ${item.flavor}`,
+        `   - Rasa: ${flavorLabel}`,
         `   - Level: Level ${item.spicy_level}${surchargeText}`,
         `   - Daun Jeruk: ${item.daun_jeruk}`,
         `   - Subtotal: ${formatRupiah(item.subtotal)}`,

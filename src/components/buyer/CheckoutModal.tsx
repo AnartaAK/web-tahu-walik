@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { BRAND_INFO, PICKUP_DAY_OPTIONS } from "@/lib/constants";
-import { formatRupiah } from "@/lib/utils";
+import { formatFlavorsLabel, formatRupiah } from "@/lib/utils";
 import type { CartItem } from "@/types";
 
 interface CheckoutModalProps {
@@ -139,7 +139,7 @@ export default function CheckoutModal({
                         {item.qty}× {item.product_name}
                       </p>
                       <p className="text-[11px] text-[#421506]/70">
-                        {item.flavor} · Level {item.spicy_level}
+                        {formatFlavorsLabel(item)} · Level {item.spicy_level}
                         {item.spicy_surcharge > 0
                           ? ` (+${formatRupiah(item.spicy_surcharge)}/porsi)`
                           : ""}{" "}

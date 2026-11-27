@@ -19,6 +19,7 @@ import { ORDER_STATUS_OPTIONS } from "@/lib/constants";
 import { exportOrdersToExcel, exportOrdersToPdf } from "@/lib/export";
 import {
   formatDateTimeWIB,
+  formatFlavorsLabel,
   formatRupiah,
   getEffectiveOrderStatus,
   isOrderExpired,
@@ -326,7 +327,7 @@ export default function OrdersTab({
                             </span>
                             <div className="mt-1 flex flex-wrap gap-1">
                               <span className="rounded bg-white px-2 py-0.5 text-[11px] font-semibold text-[#7A2408] ring-1 ring-[#E8C57B]/80">
-                                Rasa: {item.flavor}
+                                Rasa: {formatFlavorsLabel(item)}
                               </span>
                               <span className="rounded bg-white px-2 py-0.5 text-[11px] font-semibold text-[#9E340E] ring-1 ring-[#B84714]/30">
                                 Level {item.spicy_level}

@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { formatRupiah } from "@/lib/utils";
+import { formatFlavorsLabel, formatRupiah } from "@/lib/utils";
 import type { CartItem } from "@/types";
 
 interface CartDrawerProps {
@@ -127,7 +127,7 @@ export default function CartDrawer({
                       {/* Customization pills */}
                       <div className="mt-1.5 flex flex-wrap gap-1">
                         <span className="rounded-md bg-[#F7E8C8] px-2 py-0.5 text-[11px] font-semibold text-[#7A2408]">
-                          Rasa: {item.flavor}
+                          Rasa: {formatFlavorsLabel(item)}
                         </span>
                         <span className="rounded-md bg-[#B84714]/12 px-2 py-0.5 text-[11px] font-semibold text-[#9E340E]">
                           Level {item.spicy_level}

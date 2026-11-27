@@ -6,7 +6,8 @@ Aplikasi web pemesanan makanan Pre-Order untuk usaha mahasiswa KWU **Tahu Walik 
 
 ### Halaman Pembeli (`/`)
 - Tanpa login — pembeli langsung memilih menu dan melakukan kustomisasi.
-- Kustomisasi lengkap: jumlah porsi, pilihan **Rasa** (`Bojot`, `Balado`, `BBQ`, `Jagung Bakar`), **Level Pedas** (`Level 1–3` +Rp0, `Level 4–5` +Rp1.000/porsi otomatis), dan **Daun Jeruk** (`Pakai` / `Tanpa`).
+- Kustomisasi lengkap: jumlah porsi, pilihan **Rasa Multi-Select / Mix Rasa** (`Bojot`, `Balado`, `BBQ`, `Jagung Bakar` — bisa pilih 1 atau lebih sekaligus), **Level Pedas** (`Level 1–3` +Rp0, `Level 4–5` +Rp1.000/porsi otomatis), dan **Daun Jeruk** (`Pakai` / `Tanpa`).
+- **Preview Interaktif 3D 360°** di Hero dan modal kustomisasi (drag mouse / sentuhan jari untuk memutar kotak Tahu Walik 360°, serta sudah mendukung penggantian ke file `.glb` asli lewat `DEFAULT_GLB_MODEL_URL` di `src/components/buyer/TahuWalik3DViewer.tsx`).
 - Floating Cart & Keranjang Drawer dengan fitur ubah/hapus item.
 - Modal **Detail Pesanan** (Nama, No. WA, Hari Pengambilan fixed `Kamis`, Catatan opsional, badge metode bayar **QRIS**).
 - Modal **Pembayaran QRIS Dinamis** dengan ID Pesanan unik (`TW-YYYYMMDD-XXXX`), QR Code otomatis berisi nominal total pesanan (tanpa payment gateway) + tombol **Download QRIS**, **countdown timer 24 jam**, dan tombol **"Kirim Bukti Pembayaran via WhatsApp"** terformat ke Anarta (`+62 812-8239-7512`).

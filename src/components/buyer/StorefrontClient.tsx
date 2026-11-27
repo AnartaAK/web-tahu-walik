@@ -20,12 +20,17 @@ import {
   SEED_PRODUCTS,
 } from "@/lib/constants";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
-import { formatRupiah, generateOrderCode } from "@/lib/utils";
+import {
+  formatFlavorsLabel,
+  formatRupiah,
+  generateOrderCode,
+} from "@/lib/utils";
 import type { CartItem, Order, Product } from "@/types";
 import CustomizeModal from "./CustomizeModal";
 import CartDrawer from "./CartDrawer";
 import CheckoutModal from "./CheckoutModal";
 import QrisPaymentModal from "./QrisPaymentModal";
+import TahuWalik3DViewer from "./TahuWalik3DViewer";
 
 const CART_STORAGE_KEY = "tahuwalik_cart_v1";
 const LAST_ORDER_STORAGE_KEY = "tahuwalik_last_unpaid_order_v1";
@@ -130,11 +135,12 @@ export default function StorefrontClient({
     }
 
     setCart((prev) => {
-      // Merge if identical product + flavor + spicy_level + daun_jeruk
+      // Merge if identical product + flavor combination + spicy_level + daun_jeruk
+      const incomingFlavorKey = formatFlavorsLabel(itemData);
       const existingIndex = prev.findIndex(
         (i) =>
           i.product_id === itemData.product_id &&
-          i.flavor === itemData.flavor &&
+          formatFlavorsLabel(i) === incomingFlavorKey &&
           i.spicy_level === itemData.spicy_level &&
           i.daun_jeruk === itemData.daun_jeruk
       );
@@ -366,14 +372,26 @@ export default function StorefrontClient({
           <div className="pointer-events-none absolute -bottom-16 -left-16 h-64 w-64 rounded-full bg-[#421506]/25 blur-3xl" />
 
           <div className="relative grid items-center gap-6 md:grid-cols-12">
-            {/* Mascot Column */}
+            {/* Interactive 360° 3D Preview + Mascot Companion Column */}
             <div className="flex justify-center md:order-2 md:col-span-5">
-              <div className="relative flex items-center justify-center rounded-3xl bg-[#FDF6E7]/95 p-4 shadow-xl ring-4 ring-[#FFE38E]/60 sm:p-5">
-                <img
-                  src={BRAND_INFO.mascotImage}
-                  alt="Maskot Tahu Walik Street Food Snacks"
-                  className="h-44 w-auto object-contain drop-shadow-sm sm:h-56"
-                />
+              <div className="relative w-full max-w-sm rounded-3xl bg-[#FDF6E7]/95 p-3.5 shadow-xl ring-4 ring-[#FFE38E]/60 sm:p-4">
+                <TahuWalik3DViewer hintText="Geser untuk memutar 360°" />
+                {/* Maskot Tahu Walik tetap tampil manis di sudut hero */}
+                <div className="mt-2.5 flex items-center gap-2.5 rounded-2xl border border-[#E8C57B]/80 bg-[#F7E8C8]/75 px-3 py-2">
+                  <img
+                    src={BRAND_INFO.mascotImage}
+                    alt="Maskot Tahu Walik Street Food Snacks"
+                    className="h-11 w-11 shrink-0 object-contain drop-shadow-xs"
+                  />
+                  <div className="min-w-0 text-left">
+                    <p className="font-display text-xs font-bold leading-tight text-[#7A2408]">
+                      Box Asli Tahu Walik + Basreng + Otak-otak
+                    </p>
+                    <p className="text-[11px] text-[#421506]/75">
+                      Bisa mix 2–4 rasa sekaligus dalam 1 porsi!
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -433,7 +451,7 @@ export default function StorefrontClient({
           <div className="rounded-2xl border border-[#E8C57B] bg-[#F7E8C8]/75 p-3 text-center">
             <Sparkles className="mx-auto h-5 w-5 text-[#9E340E]" />
             <p className="mt-1 text-xs font-extrabold text-[#421506]">
-              4 Varian Rasa
+              4 Rasa (Bisa Mix!)
             </p>
             <p className="text-[11px] text-[#421506]/70">
               Bojot, Balado, BBQ, Jagung
@@ -518,7 +536,7 @@ export default function StorefrontClient({
 
                     <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold text-[#7A2408]">
                       <span className="rounded-md bg-[#FDF6E7] px-2 py-0.5 ring-1 ring-[#E8C57B]">
-                        4 Rasa
+                        Bisa Mix Rasa
                       </span>
                       <span className="rounded-md bg-[#FDF6E7] px-2 py-0.5 ring-1 ring-[#E8C57B]">
                         Level 1–5

@@ -27,7 +27,16 @@ export interface OrderItem {
   spicy_surcharge: number;
   unit_price: number;
   qty: number;
-  flavor: FlavorOption;
+  /**
+   * String rasa gabungan (misal: "Bojot" atau "Bojot + Balado").
+   * Tetap dipertahankan agar 100% kompatibel dengan data pesanan lama di Supabase.
+   */
+  flavor: string;
+  /**
+   * Daftar rasa terpilih untuk fitur multi-select / mix rasa.
+   * Opsional agar data pesanan lama (yang hanya punya `flavor` string) tidak error.
+   */
+  flavors?: FlavorOption[];
   spicy_level: SpicyLevel;
   daun_jeruk: DaunJerukOption;
   subtotal: number;

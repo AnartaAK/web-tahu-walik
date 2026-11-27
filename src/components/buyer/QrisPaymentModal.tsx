@@ -21,6 +21,7 @@ import {
 import {
   buildPaymentProofWhatsAppUrl,
   formatCountdown,
+  formatFlavorsLabel,
   formatRupiah,
 } from "@/lib/utils";
 import type { Order } from "@/types";
@@ -453,7 +454,8 @@ export default function QrisPaymentModal({
                     <strong>
                       {item.qty}× {item.product_name}
                     </strong>{" "}
-                    ({item.flavor}, Level {item.spicy_level}, {item.daun_jeruk})
+                    ({formatFlavorsLabel(item)}, Level {item.spicy_level},{" "}
+                    {item.daun_jeruk})
                   </span>
                   <span className="shrink-0 font-bold text-[#7A2408]">
                     {formatRupiah(item.subtotal)}
